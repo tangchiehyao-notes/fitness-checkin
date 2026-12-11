@@ -1,0 +1,173 @@
+/* 運動打卡 — 手機優先 */
+* { box-sizing: border-box; }
+:root {
+  --teal: #0f766e;
+  --teal-dark: #115e59;
+  --teal-soft: #ccfbf1;
+  --coral: #ea580c;
+  --ink: #1f2937;
+  --muted: #6b7280;
+  --line: #e5e7eb;
+  --bg: #f8fafc;
+  --card: #ffffff;
+  --radius: 14px;
+}
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  line-height: 1.6;
+}
+
+/* 頂部 */
+.top {
+  background: var(--teal);
+  color: #fff;
+  padding: 20px 16px 16px;
+}
+.top-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.top h1 { margin: 0; font-size: 26px; line-height: 1.2; letter-spacing: 1px; }
+.today-line { margin: 4px 0 0; opacity: 0.9; font-size: 14px; }
+.streak {
+  text-align: center;
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  padding: 8px 14px;
+  min-width: 76px;
+  flex-shrink: 0;
+}
+.streak-num { display: block; font-size: 28px; font-weight: 800; line-height: 1.1; }
+.streak-label { font-size: 12px; opacity: 0.9; }
+.week-progress { margin: 12px 0 0; font-size: 13px; opacity: 0.9; }
+
+main { padding: 16px 16px 32px; max-width: 640px; margin: 0 auto; }
+section { margin-bottom: 24px; }
+.section-title { font-size: 18px; margin: 0 0 10px; }
+.section-sub { font-size: 13px; color: var(--muted); font-weight: 400; }
+
+/* 週切換 */
+.week-tabs {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+}
+.day-tab {
+  border: 1px solid var(--line);
+  background: var(--card);
+  border-radius: 10px;
+  padding: 8px 2px;
+  cursor: pointer;
+  font-family: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-width: 0;
+}
+.day-tab .tab-wd { font-size: 13px; font-weight: 700; }
+.day-tab .tab-date { font-size: 11px; color: var(--muted); }
+.day-tab .tab-focus { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.day-tab .tab-done { font-size: 10px; color: var(--teal); font-weight: 700; min-height: 12px; }
+.day-tab.today { border-color: var(--teal); }
+.day-tab.active { background: var(--teal); border-color: var(--teal); color: #fff; }
+.day-tab.active .tab-date, .day-tab.active .tab-focus { color: rgba(255, 255, 255, 0.85); }
+.day-tab.active .tab-done { color: #fde68a; }
+
+/* 今日菜單 */
+.day-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.today-progress { font-size: 13px; color: var(--teal); font-weight: 700; margin: 0; white-space: nowrap; }
+.progress-bar { height: 8px; background: var(--line); border-radius: 99px; overflow: hidden; margin: 6px 0 10px; }
+.progress-fill { height: 100%; width: 0; background: var(--teal); border-radius: 99px; transition: width 0.3s; }
+.day-note { font-size: 14px; color: #374151; background: #fefce8; border: 1px solid #fde68a; border-radius: 10px; padding: 10px 12px; margin: 0 0 12px; }
+.preview-note { font-size: 13px; color: var(--muted); margin: 0 0 12px; }
+
+.exercise-list { display: flex; flex-direction: column; gap: 14px; }
+.ex-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.ex-anim {
+  background: linear-gradient(180deg, #f0fdfa, #ffffff);
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  justify-content: center;
+}
+.anim-svg { width: 100%; max-width: 300px; height: auto; display: block; }
+.anim-svg .ground { stroke: #cbd5e1; stroke-width: 2; }
+.anim-svg .limb { stroke: var(--ink); stroke-width: 5; stroke-linecap: round; fill: none; }
+.anim-svg .head { fill: var(--ink); }
+.anim-svg .band { stroke: var(--coral); stroke-width: 3.5; fill: none; stroke-linecap: round; }
+.anim-svg .anchor { fill: var(--coral); }
+.ex-body { padding: 12px 14px 14px; }
+.ex-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.ex-head h3 { margin: 0; font-size: 17px; }
+.muscle {
+  font-size: 12px; color: var(--teal-dark); background: var(--teal-soft);
+  border-radius: 99px; padding: 2px 8px; white-space: nowrap;
+}
+.ex-sets { margin: 6px 0 4px; font-weight: 700; font-size: 15px; }
+.ex-tip { margin: 0; font-size: 14px; color: #374151; }
+.check-row {
+  display: flex; align-items: center; gap: 8px;
+  margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line);
+  font-size: 15px; font-weight: 700; color: var(--teal-dark); cursor: pointer;
+}
+.check-row input { width: 22px; height: 22px; accent-color: var(--teal); cursor: pointer; }
+
+.complete-btn {
+  width: 100%;
+  margin-top: 16px;
+  padding: 15px;
+  font-size: 17px; font-weight: 800; font-family: inherit;
+  color: #fff; background: var(--teal);
+  border: none; border-radius: 12px; cursor: pointer;
+}
+.complete-btn:disabled { background: #9ca3af; cursor: not-allowed; }
+.complete-btn.done { background: #15803d; }
+
+/* 喝水 */
+.water-cups { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.cup {
+  border: 2px solid var(--line);
+  background: var(--card);
+  border-radius: 12px;
+  padding: 12px 4px;
+  cursor: pointer;
+  font-family: inherit;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+}
+.cup svg { width: 30px; height: 36px; }
+.cup svg .fill { fill: #bae6fd; }
+.cup.on svg .fill { fill: #0284c7; }
+.cup .cup-label { font-size: 14px; font-weight: 700; }
+.cup .cup-ml { font-size: 12px; color: var(--muted); }
+.cup.on { border-color: #0284c7; background: #f0f9ff; }
+.cup.on .cup-label { color: #0369a1; }
+.water-total { font-size: 14px; color: var(--muted); margin: 8px 0 0; }
+
+/* 飲食提醒 */
+.diet-card {
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  border-radius: var(--radius);
+  padding: 14px;
+}
+.diet-card .section-title { margin-bottom: 4px; }
+.diet-tip { margin: 0; font-size: 15px; }
+
+/* 頁尾 */
+footer { max-width: 640px; margin: 0 auto; padding: 0 16px 32px; }
+.safety {
+  font-size: 13px; color: #92400e; background: #fef3c7;
+  border: 1px solid #fde68a; border-radius: 10px; padding: 10px 12px; margin: 0 0 8px;
+}
+.foot-note { font-size: 12px; color: var(--muted); margin: 0; }
+
+@media (min-width: 640px) {
+  .exercise-list { display: grid; grid-template-columns: 1fr 1fr; }
+  .ex-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}

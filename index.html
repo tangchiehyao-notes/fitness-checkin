@@ -1,2 +1,67 @@
-<!doctype html><title>placeholder</title>
-</title>
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>運動打卡</title>
+<meta name="description" content="每天 30 分鐘彈力繩運動打卡：今日菜單、喝水、飲食提醒。">
+<meta name="theme-color" content="#0f766e">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="top-row">
+    <div>
+      <h1>運動打卡</h1>
+      <p id="today-line" class="today-line"></p>
+    </div>
+    <div class="streak" aria-label="連續打卡天數">
+      <span class="streak-num" id="streak-num">0</span>
+      <span class="streak-label">天連續打卡</span>
+    </div>
+  </div>
+  <p id="week-progress" class="week-progress"></p>
+</header>
+
+<main>
+  <section aria-label="本週安排">
+    <h2 class="section-title">本週安排</h2>
+    <div id="week-tabs" class="week-tabs" role="tablist"></div>
+  </section>
+
+  <section aria-label="今日菜單">
+    <div class="day-head">
+      <h2 id="day-title" class="section-title"></h2>
+      <p id="today-progress" class="today-progress"></p>
+    </div>
+    <div class="progress-bar"><div id="progress-fill" class="progress-fill"></div></div>
+    <p id="day-note" class="day-note"></p>
+    <p id="preview-note" class="preview-note" style="display:none"></p>
+    <div id="exercise-list" class="exercise-list"></div>
+    <button id="complete-btn" class="complete-btn" type="button">完成今日運動，打卡</button>
+  </section>
+
+  <section aria-label="喝水">
+    <h2 class="section-title">喝水 <span class="section-sub">每天 3 杯 × 500ml</span></h2>
+    <div id="water-cups" class="water-cups"></div>
+    <p id="water-total" class="water-total"></p>
+  </section>
+
+  <section aria-label="飲食提醒" class="diet-card">
+    <h2 class="section-title">今日飲食提醒</h2>
+    <p id="diet-tip" class="diet-tip"></p>
+  </section>
+</main>
+
+<footer>
+  <p class="safety">動作中出現刺痛或不適就停下來；有慢性病或疑慮請先問醫生。</p>
+  <p class="foot-note">菜單每週更新一次。本站為純靜態頁面，打卡紀錄只存在你的手機裡。</p>
+</footer>
+
+<script src="menu.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
