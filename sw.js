@@ -1,5 +1,6 @@
 // 運動打卡 service worker：快取 app shell，離線基本可用
-const CACHE = "fitness-checkin-v1";
+// v2：2026-12-11 動畫優化（填充式人體、彈力繩錨點）上線，舊快取 v1 會留住舊版 app.js，必須換快取名稱才會更新
+const CACHE = "fitness-checkin-v2";
 const ASSETS = [
   "./",
   "./index.html",
