@@ -173,10 +173,28 @@ const EXERCISES = {
   }
 };
 
+// 彈力繩用法短提示（卡片上的「彈力繩用法」行，一眼看懂繩子怎麼固定、怎麼拉）
+const BAND_TIPS = {
+  squat: "彈力繩踩在雙腳下，雙手握住兩端放在肩膀上",
+  lunge: "彈力繩踩在前腳下，雙手握住兩端放在肩膀上",
+  deadlift: "雙腳踩住彈力繩，雙手在身前握住兩端",
+  row: "雙腳踩住彈力繩，上身前傾、雙手握住兩端往肚子拉",
+  press: "彈力繩踩在腳下，雙手握住兩端往上推",
+  curl: "彈力繩踩在腳下，雙手握住兩端往上彎舉",
+  triceps: "彈力繩踩在腳下，雙手在頭頂握住、往上伸直",
+  facepull: "彈力繩固定在胸口高度，雙手拉向臉部兩側",
+  bridge: "彈力繩套在膝蓋上方，抬臀時膝蓋輕輕往外撐",
+  calf: "彈力繩踩在腳下，雙手握住兩端在身側，腳跟抬起",
+  donkey: "彈力繩一端繞在腳掌、另一端雙手拉住，單腳往後上方踢",
+  seatedrow: "彈力繩繞在雙腳腳掌，坐著雙手拉向肚子",
+  squatpress: "彈力繩踩在腳下，雙手握住兩端；蹲下時手放肩膀，站起時往上推"
+};
+for (const [id, tip] of Object.entries(BAND_TIPS)) EXERCISES[id].bandTip = tip;
+// 過頭三頭伸展的繩子走在身體後方（不是前方）
+EXERCISES.triceps.band.bow = "back";
+
 /* ---------- 動畫引擎 ---------- */
 const SVGNS = "http://www.w3.org/2000/svg";
-const BODY = "#1f2937";   // 身體顏色
-const BAND = "#ea580c";   // 彈力繩顏色
 const GROUND_Y = 186;
 
 function rad(d) { return (d * Math.PI) / 180; }
@@ -224,90 +242,152 @@ function poseAt(ex, t) {
   return { head: j.head, S: j.S, H: j.H, K: j.K, A: j.A, E: j.E, W: j.W, K2: j.K2, A2: j.A2, curve: j.curve || 0 };
 }
 
-// 彈力繩路徑
-function bandPath(ex, j) {
-  const cfg = ex.band;
-  if (!cfg || cfg.type === "none") return "";
-  let p1, p2, lift = 10;
-  if (cfg.type === "feet") {
-    p1 = j.A; p2 = cfg.from === "shoulder" ? j.S : j.W;
-  } else if (cfg.type === "wall") {
-    p1 = cfg.anchor; p2 = j.W;
-  } else if (cfg.type === "knees") {
-    p1 = [j.K[0] - 10, j.K[1] + 4]; p2 = [j.K[0] + 14, j.K[1] - 4]; lift = 14;
-    const cx = (p1[0] + p2[0]) / 2, cy = (p1[1] + p2[1]) / 2 - lift;
-    return `M ${p1[0].toFixed(1)} ${p1[1].toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
-  } else if (cfg.type === "handfoot") {
-    p1 = j.W; p2 = j.A;
-  } else return "";
-  const mx = (p1[0] + p2[0]) / 2, my = (p1[1] + p2[1]) / 2;
-  // 控制點往外側偏移，讓繩子看起來有張力
-  const dx = p2[0] - p1[0], dy = p2[1] - p1[1];
+// 兩點之間的膠囊形（填充路徑）：p→q，半寬 w
+function capsulePath(p, q, w) {
+  const dx = q[0] - p[0], dy = q[1] - p[1];
   const len = Math.hypot(dx, dy) || 1;
-  let nx = (-dy / len) * lift, ny = (dx / len) * lift;
-  if (mx + nx < 100) { nx = -nx; ny = -ny; }
-  return `M ${p1[0].toFixed(1)} ${p1[1].toFixed(1)} Q ${(mx + nx).toFixed(1)} ${(my + ny).toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+  const nx = (-dy / len) * w, ny = (dx / len) * w;
+  const f = (v) => v.toFixed(1);
+  return `M ${f(p[0] + nx)} ${f(p[1] + ny)} L ${f(q[0] + nx)} ${f(q[1] + ny)} ` +
+    `A ${w} ${w} 0 0 0 ${f(q[0] - nx)} ${f(q[1] - ny)} L ${f(p[0] - nx)} ${f(p[1] - ny)} ` +
+    `A ${w} ${w} 0 0 0 ${f(p[0] + nx)} ${f(p[1] + ny)} Z`;
 }
 
-// 建立一個動作的 SVG（回傳 svg 元素）
+// 腳掌橢圓：貼地時水平，抬起時順著小腿方向
+function footEllipse(K, A) {
+  const dx = A[0] - K[0], dy = A[1] - K[1];
+  const shinAngle = Math.atan2(dy, dx) * 180 / Math.PI; // 90=垂直向下
+  const onGround = A[1] > 176;
+  const rot = onGround ? 0 : Math.max(-45, Math.min(45, shinAngle - 90));
+  return { cx: A[0] + 3, cy: A[1] - 1, rx: 10, ry: 4.5, rot };
+}
+
+// 關節 → 填充形狀描述（paths: 膠囊；circles: 頭／手；ellipses: 腳掌）
+// 軀幹用兩段膠囊（中間接點 M 帶 curve，貓牛式的脊椎彎曲才畫得出來）；
+// 脖子一段小膠囊把頭和肩連起來，頭不會飄在空中。
+function figureShapes(j) {
+  const paths = [], circles = [], ellipses = [];
+  const M = [(j.S[0] + j.H[0]) / 2, (j.S[1] + j.H[1]) / 2 + (j.curve || 0)];
+  paths.push({ d: capsulePath(j.S, M, 9), cls: "torso", w: 9 });
+  paths.push({ d: capsulePath(M, j.H, 9), cls: "torso", w: 9 });
+  paths.push({ d: capsulePath(j.head, j.S, 5.5), cls: "limb", w: 5.5 });
+  paths.push({ d: capsulePath(j.H, j.K, 7), cls: "limb", w: 7 });
+  paths.push({ d: capsulePath(j.K, j.A, 6), cls: "limb", w: 6 });
+  if (j.K2 && j.A2) {
+    paths.push({ d: capsulePath(j.H, j.K2, 7), cls: "limb", w: 7 });
+    paths.push({ d: capsulePath(j.K2, j.A2, 6), cls: "limb", w: 6 });
+    ellipses.push({ ...footEllipse(j.K2, j.A2), cls: "foot" });
+  }
+  paths.push({ d: capsulePath(j.S, j.E, 5.5), cls: "limb", w: 5.5 });
+  paths.push({ d: capsulePath(j.E, j.W, 5), cls: "limb", w: 5 });
+  circles.push({ cx: j.head[0], cy: j.head[1], r: 11, cls: "head" });
+  circles.push({ cx: j.W[0], cy: j.W[1], r: 4.5, cls: "hand" });
+  ellipses.push({ ...footEllipse(j.K, j.A), cls: "foot" });
+  return { paths, circles, ellipses };
+}
+
+// 彈力繩兩端點（依類型），kinds: [固定點種類, 握點種類]
+function bandEndpoints(ex, j) {
+  const cfg = ex.band;
+  if (cfg.type === "feet") return { p1: j.A, p2: j.W, kinds: ["foot", "hand"] };
+  if (cfg.type === "wall") return { p1: cfg.anchor, p2: j.W, kinds: ["wall", "hand"] };
+  if (cfg.type === "knees") {
+    return { p1: [j.K[0] - 14, j.K[1] + 6], p2: [j.K[0] + 14, j.K[1] + 2], kinds: ["knee", "knee"] };
+  }
+  if (cfg.type === "handfoot") return { p1: j.W, p2: j.A, kinds: ["hand", "foot"] };
+  return null;
+}
+
+// 兩端距離在 A/B 姿勢的範圍（拉伸變化用，第一次呼叫時算好快取）
+function bandRange(ex) {
+  if (ex._bandRange) return ex._bandRange;
+  const a = bandEndpoints(ex, poseAt(ex, 0)), b = bandEndpoints(ex, poseAt(ex, 0.5));
+  const la = Math.hypot(a.p2[0] - a.p1[0], a.p2[1] - a.p1[1]);
+  const lb = Math.hypot(b.p2[0] - b.p1[0], b.p2[1] - b.p1[1]);
+  ex._bandRange = { min: Math.min(la, lb), max: Math.max(la, lb) };
+  return ex._bandRange;
+}
+
+// 彈力繩資訊：路徑 d、錨點（固定點＋握點）、拉伸程度 bow
+// bow 越大繩子越鬆垂，拉到最緊時接近直線；knees 型是繞在膝蓋上的弧。
+function bandInfo(ex, j) {
+  const cfg = ex.band;
+  if (!cfg || cfg.type === "none") return { d: "", anchors: [], bow: 0 };
+  const ep = bandEndpoints(ex, j);
+  if (!ep) return { d: "", anchors: [], bow: 0 };
+  const { p1, p2 } = ep;
+  const f = (v) => v.toFixed(1);
+  if (cfg.type === "knees") {
+    const lift = 12 + Math.max(0, poseAt(ex, 0).H[1] - j.H[1]) * 0.25;
+    const mx = (p1[0] + p2[0]) / 2, my = (p1[1] + p2[1]) / 2 - lift;
+    return {
+      d: `M ${f(p1[0])} ${f(p1[1])} Q ${f(mx)} ${f(my)} ${f(p2[0])} ${f(p2[1])}`,
+      anchors: [{ x: p1[0], y: p1[1], kind: "knee" }, { x: p2[0], y: p2[1], kind: "knee" }],
+      bow: lift
+    };
+  }
+  const dx = p2[0] - p1[0], dy = p2[1] - p1[1];
+  const L = Math.hypot(dx, dy) || 1;
+  const r = bandRange(ex);
+  const s = r.max - r.min < 1 ? 0.5 : (L - r.min) / (r.max - r.min);
+  const bow = 14 - 10 * Math.max(0, Math.min(1, s)); // 拉越緊越直
+  // 弓的方向：預設往前（+x）；triceps 在身後；wall 往下垂；handfoot 往上
+  const dir = cfg.bow || (cfg.type === "wall" ? "down" : cfg.type === "handfoot" ? "up" : "front");
+  let nx = -dy / L, ny = dx / L;
+  if (dir === "front" && nx < 0) { nx = -nx; ny = -ny; }
+  if (dir === "back" && nx > 0) { nx = -nx; ny = -ny; }
+  if (dir === "down" && ny < 0) { nx = -nx; ny = -ny; }
+  if (dir === "up" && ny > 0) { nx = -nx; ny = -ny; }
+  const mx = (p1[0] + p2[0]) / 2 + nx * bow, my = (p1[1] + p2[1]) / 2 + ny * bow;
+  return {
+    d: `M ${f(p1[0])} ${f(p1[1])} Q ${f(mx)} ${f(my)} ${f(p2[0])} ${f(p2[1])}`,
+    anchors: [{ x: p1[0], y: p1[1], kind: ep.kinds[0] }, { x: p2[0], y: p2[1], kind: ep.kinds[1] }],
+    bow
+  };
+}
+
+function bandPath(ex, j) { return bandInfo(ex, j).d; }
+
+// 形狀描述 → SVG 標記字串（ghost 時加 ghost class，CSS 會壓成淡灰）
+function shapesMarkup(sh, ghost) {
+  const g = ghost ? " ghost" : "";
+  let s = "";
+  for (const p of sh.paths) s += `<path class="seg ${p.cls}${g}" d="${p.d}"/>`;
+  for (const c of sh.circles) s += `<circle class="${c.cls}${g}" cx="${c.cx.toFixed(1)}" cy="${c.cy.toFixed(1)}" r="${c.r}"/>`;
+  for (const e of sh.ellipses) s += `<ellipse class="${e.cls}${g}" cx="${e.cx.toFixed(1)}" cy="${e.cy.toFixed(1)}" rx="${e.rx}" ry="${e.ry}" transform="rotate(${e.rot.toFixed(1)} ${e.cx.toFixed(1)} ${e.cy.toFixed(1)})"/>`;
+  return s;
+}
+
+// 一幀的完整 SVG 內容：地面 → 牆（臉拉用）→ 起始姿勢淡影 → 填充人體 → 彈力繩 → 錨點
+function renderFrameMarkup(ex, t) {
+  const j = poseAt(ex, t);
+  const isWall = ex.band && ex.band.type === "wall";
+  let s = `<line x1="10" y1="${GROUND_Y}" x2="190" y2="${GROUND_Y}" class="ground"/>`;
+  if (isWall) s += `<line x1="8" y1="30" x2="8" y2="170" class="wall"/><rect x="8" y="88" width="10" height="14" class="wall-plate"/>`;
+  s += shapesMarkup(figureShapes(poseAt(ex, 0)), true);
+  s += shapesMarkup(figureShapes(j), false);
+  const band = bandInfo(ex, j);
+  if (band.d) s += `<path class="band" d="${band.d}"/>`;
+  for (const a of band.anchors) s += `<circle class="anchor" cx="${a.x.toFixed(1)}" cy="${a.y.toFixed(1)}" r="5.5"/>`;
+  return s;
+}
+
+// 建立一個動作的 SVG（回傳 svg 元素；內容由 renderFrameMarkup 產生）
 function makeAnimSVG(exId) {
   const ex = EXERCISES[exId];
   const svg = document.createElementNS(SVGNS, "svg");
-  svg.setAttribute("viewBox", "0 0 200 200");
+  svg.setAttribute("viewBox", "0 -10 200 210"); // 上方留 10px，手舉到頂時錨點不被裁掉
   svg.setAttribute("class", "anim-svg");
   svg.setAttribute("role", "img");
   svg.setAttribute("aria-label", ex.name + "動作示範動畫");
-  svg.innerHTML = `
-    <line x1="10" y1="${GROUND_Y}" x2="190" y2="${GROUND_Y}" class="ground" />
-    <path class="band" d="" />
-    <circle class="anchor" cx="15" cy="95" r="4" style="display:${ex.band && ex.band.type === "wall" ? "block" : "none"}" />
-    <line class="limb" data-part="thigh2" />
-    <line class="limb" data-part="shin2" />
-    <line class="limb" data-part="thigh" />
-    <line class="limb" data-part="shin" />
-    <path class="limb torso" data-part="torso" d="" />
-    <line class="limb" data-part="uarm" />
-    <line class="limb" data-part="farm" />
-    <circle class="head" data-part="head" r="11" />
-  `;
+  svg.innerHTML = renderFrameMarkup(ex, 0);
   svg._ex = ex;
   return svg;
 }
 
-function setLine(el, p, q) {
-  el.setAttribute("x1", p[0].toFixed(1)); el.setAttribute("y1", p[1].toFixed(1));
-  el.setAttribute("x2", q[0].toFixed(1)); el.setAttribute("y2", q[1].toFixed(1));
-}
-
-// 把一幀關節畫到 SVG 上
-function drawFrame(svg, j, ex) {
-  const q = (sel) => svg.querySelector(sel);
-  const band = q(".band");
-  const d = bandPath(ex, j);
-  band.setAttribute("d", d);
-  band.style.display = d ? "block" : "none";
-  // 軀幹（支援貓牛式的彎曲）
-  const torso = q('[data-part="torso"]');
-  if (j.curve) {
-    const mx = (j.S[0] + j.H[0]) / 2, my = (j.S[1] + j.H[1]) / 2 + j.curve;
-    torso.setAttribute("d", `M ${j.S[0].toFixed(1)} ${j.S[1].toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${j.H[0].toFixed(1)} ${j.H[1].toFixed(1)}`);
-  } else {
-    torso.setAttribute("d", `M ${j.S[0].toFixed(1)} ${j.S[1].toFixed(1)} L ${j.H[0].toFixed(1)} ${j.H[1].toFixed(1)}`);
-  }
-  setLine(q('[data-part="thigh"]'), j.H, j.K);
-  setLine(q('[data-part="shin"]'), j.K, j.A);
-  setLine(q('[data-part="uarm"]'), j.S, j.E);
-  setLine(q('[data-part="farm"]'), j.E, j.W);
-  const t2 = q('[data-part="thigh2"]'), s2 = q('[data-part="shin2"]');
-  if (j.K2 && j.A2) {
-    setLine(t2, j.H, j.K2); setLine(s2, j.K2, j.A2);
-    t2.style.display = "block"; s2.style.display = "block";
-  } else {
-    t2.style.display = "none"; s2.style.display = "none";
-  }
-  const head = q('[data-part="head"]');
-  head.setAttribute("cx", j.head[0].toFixed(1));
-  head.setAttribute("cy", j.head[1].toFixed(1));
+// 把一幀畫到 SVG 上（整幀重繪：淡影＋填充人體＋彈力繩＋錨點）
+function drawFrame(svg, ex, t) {
+  svg.innerHTML = renderFrameMarkup(ex, t);
 }
 
 // 播放迴圈：只播看得見的動畫，省電
@@ -319,14 +399,14 @@ function registerAnim(svg) {
   }, { threshold: 0.05 });
   io.observe(svg);
   animItems.push(item);
-  drawFrame(svg, poseAt(item.ex, 0), item.ex); // 先畫第一幀，避免空白
+  drawFrame(svg, item.ex, 0); // 先畫第一幀，避免空白
 }
 
 function tick(now) {
   for (const item of animItems) {
     if (!item.visible) continue;
     const t = ((now / 1000 / item.ex.dur) + item.offset) % 1;
-    drawFrame(item.svg, poseAt(item.ex, t), item.ex);
+    drawFrame(item.svg, item.ex, t);
   }
   requestAnimationFrame(tick);
 }
@@ -449,6 +529,7 @@ function renderWorkout() {
         </div>
         <p class="ex-sets">${item.sets} 組 × ${item.reps}${item.rest ? `・組間休息 ${item.rest} 秒` : "・輪間休息"}</p>
         <p class="ex-tip">${ex.tip}</p>
+        ${ex.bandTip ? `<p class="ex-band">彈力繩用法：${ex.bandTip}</p>` : ""}
         ${isToday ? `<label class="check-row"><input type="checkbox" ${checked ? "checked" : ""} data-ex="${item.id}"> <span>做完了</span></label>` : ""}
       </div>`;
     const svg = makeAnimSVG(item.id);
